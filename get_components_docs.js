@@ -1,8 +1,8 @@
 // 生成 Ionic v8 组件 API 文档，输出为 api/<组件名>.md
 //
 // 数据来源：
-// 1. 页面结构与说明文字：ionic-docs 仓库 versioned_docs/version-v8/api/<组件名>.mdx
-// 2. 使用示例：ionic-docs 仓库 static/usage/v8/<组件名>/**/index.mdx 及其引用的代码文件
+// 1. 页面结构与说明文字：ionic-docs 仓库的页面 mdx（v8：versioned_docs/version-v8/api/，v9：docs/api/）
+// 2. 使用示例：ionic-docs 仓库 static/usage/<版本>/<组件名>/**/index.mdx 及其引用的代码文件
 //    以上两项通过稀疏浅克隆获取，克隆到 .tmp/ 下的临时目录，运行结束后删除
 // 3. API 表格（属性、事件、方法、CSS 变量、插槽等）：npm 包 @ionic/docs@8 的 core.json（unpkg）
 //    渲染方式与官方插件 docusaurus-plugin-ionic-component-api 一致
@@ -10,7 +10,9 @@
 // 用法：
 //   node get_components_docs.js                  生成全部组件
 //   node get_components_docs.js --only=chip      只生成指定组件，多个用逗号分隔
-//   node get_components_docs.js --out=<目录>     指定输出目录（默认：reference/api/）
+//   node get_components_docs.js --version=v9     指定 Ionic 版本，可选 v8（默认）、v9
+//   node get_components_docs.js --out=<目录>     指定输出目录
+//                                                默认：reference/api/<版本>/
 //
 // 输出结构：<输出目录>/<框架>/<组件名>.md，框架为 javascript、react、vue、angular。
 // 每个文件只含该框架的示例，文件更小。
@@ -20,11 +22,13 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const DOCS_REPO_URL = 'https://github.com/ionic-team/ionic-docs.git';
-const DOCS_SPARSE_PATHS = ['versioned_docs/version-v8/api', 'static/usage/v8'];
 const TMP_DIR = path.join(__dirname, '.tmp');
-const CORE_JSON_URL = 'https://unpkg.com/@ionic/docs@8/core.json';
 const SITE_URL = 'https://ionicframework.com/docs/';
-const VERSION = 'v8';
+// 各版本的文档位置。v8 是旧版本，页面在 versioned_docs/；v9 是当前版本，页面在 docs/api/。
+const VERSIONS = {
+  v8: { pageDir: 'versioned_docs/version-v8/api', npmTag: '8', outDir: 'reference/api/v8' },
+  v9: { pageDir: 'docs/api', npmTag: '9', outDir: 'reference/api/v9' },
+};
 const FRAMEWORK_LABELS = { javascript: 'JavaScript', react: 'React', vue: 'Vue', angular: 'Angular' };
 const FENCE_LANG = { html: 'html', ts: 'ts', tsx: 'tsx', css: 'css', js: 'js' };
 const FRAMEWORKS = ['javascript', 'react', 'vue', 'angular'];
@@ -133,7 +137,14 @@ const args = Object.fromEntries(
     return [key, value];
   })
 );
-const outputDir = path.resolve(args.out || path.join(__dirname, 'reference', 'api'));
+const VERSION = args.version || 'v8';
+const versionConfig = VERSIONS[VERSION];
+if (!versionConfig) {
+  throw new Error(`不支持的版本：${VERSION}，可用版本：${Object.keys(VERSIONS).join(', ')}`);
+}
+const CORE_JSON_URL = `https://unpkg.com/@ionic/docs@${versionConfig.npmTag}/core.json`;
+const DOCS_SPARSE_PATHS = [versionConfig.pageDir, `static/usage/${VERSION}`];
+const outputDir = path.resolve(args.out || path.join(__dirname, versionConfig.outDir));
 const onlyNames = args.only ? new Set(args.only.split(',')) : null;
 
 async function fetchText(url) {
@@ -320,7 +331,7 @@ function parsePlaygroundCode(lines) {
 }
 
 async function renderUsage(dir) {
-  const indexPath = path.join('static/usage/v8', dir, 'index.mdx');
+  const indexPath = path.join(`static/usage/${VERSION}`, dir, 'index.mdx');
   const indexSrc = readDoc(indexPath);
   const baseDir = path.dirname(indexPath);
 
@@ -330,12 +341,21 @@ async function renderUsage(dir) {
     if (m) imports[m[1]] = m[2];
   }
 
-  const block = indexSrc.match(/code=\{\{\n([\s\S]*?)\n  \}\}/);
-  if (!block) throw new Error(`找不到 Playground code 块：${indexPath}`);
+  // 多行格式：code={{ 换行 ... 换行 }}；单行格式：code={{ javascript }}
+  let blockLines;
+  const multiline = indexSrc.match(/code=\{\{\n([\s\S]*?)\n  \}\}/);
+  const inline = indexSrc.match(/code=\{\{ ([^}]*?) \}\}/);
+  if (multiline) {
+    blockLines = multiline[1].split('\n');
+  } else if (inline) {
+    blockLines = inline[1].split(',').map((key) => `    ${key.trim()},`);
+  } else {
+    throw new Error(`找不到 Playground code 块：${indexPath}`);
+  }
 
   // 返回 { 框架名: 该框架的示例 Markdown }
   const partsByFramework = {};
-  for (const { framework, files } of parsePlaygroundCode(block[1].split('\n'))) {
+  for (const { framework, files } of parsePlaygroundCode(blockLines)) {
     const parts = (partsByFramework[framework] ??= []);
     for (const file of files) {
       if (!imports[file.id]) throw new Error(`找不到 import：${file.id} in ${indexPath}`);
@@ -357,13 +377,13 @@ async function renderUsage(dir) {
 
 // ---------- 组件页面（versioned_docs/version-v8/api/*.mdx） ----------
 
-const IMPORT_COMPONENT_API = /^import (\w+) from '@ionic-internal\/component-api\/v8\/([^/]+)\/([^/']+)\.mdx';$/;
-const IMPORT_USAGE = /^import (\w+) from '@site\/static\/usage\/v8\/(.+)\/index\.mdx';$/;
+const IMPORT_COMPONENT_API = /^import (\w+) from '@ionic-internal\/component-api\/v\d+\/([^/]+)\/([^/']+)\.mdx';$/;
+const IMPORT_USAGE = /^import (\w+) from '@site\/static\/usage\/v\d+\/(.+)\/index\.mdx';$/;
 const HEADING = /^(#{1,6}) (.*?)(?:\s*\{\/\*.*\*\/\})?$/;
 
 // 返回 { 框架名: 该框架专用的完整 Markdown }。API 表格和文字说明在每个框架中相同。
 async function buildComponent(name) {
-  const src = readDoc(path.join(`versioned_docs/version-${VERSION}/api`, `${name}.mdx`));
+  const src = readDoc(path.join(versionConfig.pageDir, `${name}.mdx`));
 
   const fm = src.match(/^---\n([\s\S]*?)\n---\n/);
   if (!fm) throw new Error('缺少 frontmatter');
@@ -474,5 +494,11 @@ async function generateAll() {
   } finally {
     // 克隆的源文件只用来生成文档，运行结束后删除
     fs.rmSync(cloneDir, { recursive: true, force: true });
+    // .tmp/ 只有在为空时才删除，避免误删其他临时文件
+    try {
+      fs.rmdirSync(TMP_DIR);
+    } catch {
+      // 目录非空或已不存在，忽略
+    }
   }
 })();

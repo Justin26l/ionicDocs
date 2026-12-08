@@ -1,0 +1,227 @@
+# ion-badge
+
+URL: https://ionicframework.com/docs/api/badge
+
+Version: v9
+
+[shadow](/docs/reference/glossary#shadow)
+
+Badges are inline block elements that usually appear near another element. Typically they contain a number or other characters. They can be used as a notification that there are additional items associated with an element and indicate how many items there are. Badges are hidden if no content is passed in.
+
+## Basic Usage
+
+**JavaScript**
+
+```html
+<ion-list>
+  <ion-item>
+    <ion-badge slot="start">11</ion-badge>
+    <ion-label>Badge in start slot</ion-label>
+  </ion-item>
+  <ion-item>
+    <ion-badge slot="end">22</ion-badge>
+    <ion-label>Badge in end slot</ion-label>
+  </ion-item>
+</ion-list>
+```
+
+## Badges in Tab Buttons
+
+Badges can be added inside a tab button, often used to indicate notifications or highlight additional items associated with the element.
+
+:::info
+
+Empty badges are only available for `md` mode.
+
+:::
+
+**JavaScript · `index.html`**
+
+```html
+<ion-tab-bar color="light">
+  <ion-tab-button tab="1">
+    <ion-icon name="heart"></ion-icon>
+    <ion-label>Favorites</ion-label>
+    <ion-badge color="danger"></ion-badge>
+  </ion-tab-button>
+
+  <ion-tab-button tab="2">
+    <ion-icon name="musical-note"></ion-icon>
+    <ion-label>Music</ion-label>
+  </ion-tab-button>
+
+  <ion-tab-button tab="3">
+    <ion-icon name="calendar"></ion-icon>
+    <ion-label>Calendar</ion-label>
+    <ion-badge color="danger">47</ion-badge>
+  </ion-tab-button>
+</ion-tab-bar>
+```
+
+**JavaScript · `index.ts`**
+
+```ts
+import { defineCustomElements } from '@ionic/core/loader';
+
+import { addIcons } from 'ionicons';
+import { calendar, heart, musicalNote } from 'ionicons/icons';
+
+/* Core CSS required for Ionic components to work properly */
+import '@ionic/core/css/core.css';
+
+/* Basic CSS for apps built with Ionic */
+import '@ionic/core/css/normalize.css';
+import '@ionic/core/css/structure.css';
+import '@ionic/core/css/typography.css';
+
+/* Optional CSS utils that can be commented out */
+import '@ionic/core/css/padding.css';
+import '@ionic/core/css/float-elements.css';
+import '@ionic/core/css/text-alignment.css';
+import '@ionic/core/css/text-transformation.css';
+import '@ionic/core/css/flex-utils.css';
+import '@ionic/core/css/display.css';
+
+/**
+ * Ionic Dark Palette
+ * -----------------------------------------------------
+ * For more information, please see:
+ * https://ionicframework.com/docs/theming/dark-mode
+ */
+
+// import '@ionic/core/css/palettes/dark.always.css';
+// import '@ionic/core/css/palettes/dark.class.css';
+import '@ionic/core/css/palettes/dark.system.css';
+
+/* Theme variables */
+import './theme/variables.css';
+
+/**
+ * On Ionicons 7.2+ these icons
+ * get mapped to a kebab-case key.
+ * Alternatively, developers can do:
+ * addIcons({ 'calendar': calendar, 'heart': heart, 'musical-note': musicalNote });
+ */
+addIcons({ calendar, heart, musicalNote });
+
+defineCustomElements();
+```
+
+## Theming
+
+### Colors
+
+**JavaScript**
+
+```html
+<ion-list>
+  <ion-item>
+    <ion-label>Followers</ion-label>
+    <ion-badge color="primary">22k</ion-badge>
+  </ion-item>
+  <ion-item>
+    <ion-label>Likes</ion-label>
+    <ion-badge color="secondary">118k</ion-badge>
+  </ion-item>
+  <ion-item>
+    <ion-label>Stars</ion-label>
+    <ion-badge color="tertiary">34k</ion-badge>
+  </ion-item>
+  <ion-item>
+    <ion-label>Completed</ion-label>
+    <ion-badge color="success">80</ion-badge>
+  </ion-item>
+  <ion-item>
+    <ion-label>Warnings</ion-label>
+    <ion-badge color="warning">70</ion-badge>
+  </ion-item>
+  <ion-item>
+    <ion-label>Notifications</ion-label>
+    <ion-badge color="danger">1000</ion-badge>
+  </ion-item>
+</ion-list>
+```
+
+### CSS Properties
+
+**JavaScript**
+
+```html
+<ion-list>
+  <ion-item>
+    <ion-label>Badges styled</ion-label>
+    <ion-badge>1</ion-badge>
+  </ion-item>
+</ion-list>
+
+<style>
+  ion-badge {
+    --background: purple;
+    --color: white;
+    --padding-end: 20px;
+    --padding-start: 20px;
+  }
+</style>
+```
+
+## Properties
+
+### color
+
+| | |
+| --- | --- |
+| **Description** | The color to use from your application's color palette. Default options are: `"primary"`, `"secondary"`, `"tertiary"`, `"success"`, `"warning"`, `"danger"`, `"light"`, `"medium"`, and `"dark"`. For more information on colors, see [theming](/docs/theming/basics). |
+| **Attribute** | `color` |
+| **Type** | `"danger" ｜ "dark" ｜ "light" ｜ "medium" ｜ "primary" ｜ "secondary" ｜ "success" ｜ "tertiary" ｜ "warning" ｜ string ｜ undefined` |
+| **Default** | `undefined` |
+
+### mode
+
+| | |
+| --- | --- |
+| **Description** | The mode determines which platform styles to use.<br /><br />This is a [virtual property](/docs/core-concepts/fundamentals#virtual-properties) that is set once during initialization and will not update if you change its value after the initial render. |
+| **Attribute** | `mode` |
+| **Type** | `"ios" ｜ "md"` |
+| **Default** | `undefined` |
+
+## Events
+
+No events available for this component.
+
+## Methods
+
+No public methods available for this component.
+
+## CSS Shadow Parts
+
+No CSS shadow parts available for this component.
+
+## CSS Custom Properties
+
+**iOS**
+
+| Name | Description |
+| --- | --- |
+| `--background` | Background of the badge |
+| `--color` | Text color of the badge |
+| `--padding-bottom` | Bottom padding of the badge |
+| `--padding-end` | Right padding if direction is left-to-right, and left padding if direction is right-to-left of the badge |
+| `--padding-start` | Left padding if direction is left-to-right, and right padding if direction is right-to-left of the badge |
+| `--padding-top` | Top padding of the badge |
+
+**MD**
+
+| Name | Description |
+| --- | --- |
+| `--background` | Background of the badge |
+| `--color` | Text color of the badge |
+| `--padding-bottom` | Bottom padding of the badge |
+| `--padding-end` | Right padding if direction is left-to-right, and left padding if direction is right-to-left of the badge |
+| `--padding-start` | Left padding if direction is left-to-right, and right padding if direction is right-to-left of the badge |
+| `--padding-top` | Top padding of the badge |
+
+## Slots
+
+| Name | Description |
+| --- | --- |
+|  | The default slot |
