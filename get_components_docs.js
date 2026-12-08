@@ -108,12 +108,7 @@ const outputDir = path.join(__dirname, "ionic_docs");
 (async () => {
   if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
 
-  // 1. 生成索引文件
-  let indexContent = "# Ionic Framework API Index\n\n";
-  components.forEach(comp => indexContent += `- [${comp}](./${path.basename(comp)}.md)\n`);
-  fs.writeFileSync(path.join(outputDir, "index.md"), indexContent, 'utf-8');
-
-  // 2. 爬取数据
+  // 爬取数据
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext();
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseUrl).origin });
