@@ -1,8 +1,9 @@
 // 生成 Ionic v8 组件 API 文档，输出为 api/<组件名>.md
 //
-// 数据来源（全部为直接下载，不使用浏览器）：
-// 1. 页面结构与说明文字：ionic-docs 仓库 versioned_docs/version-v8/api/<组件名>.mdx（GitHub raw）
-// 2. 使用示例：ionic-docs 仓库 static/usage/v8/<组件名>/**/index.mdx 及其引用的代码文件（GitHub raw）
+// 数据来源：
+// 1. 页面结构与说明文字：ionic-docs 仓库 versioned_docs/version-v8/api/<组件名>.mdx
+// 2. 使用示例：ionic-docs 仓库 static/usage/v8/<组件名>/**/index.mdx 及其引用的代码文件
+//    以上两项通过稀疏浅克隆获取，克隆到 .tmp/ 下的临时目录，运行结束后删除
 // 3. API 表格（属性、事件、方法、CSS 变量、插槽等）：npm 包 @ionic/docs@8 的 core.json（unpkg）
 //    渲染方式与官方插件 docusaurus-plugin-ionic-component-api 一致
 //
@@ -16,8 +17,11 @@
 
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
-const DOCS_RAW = 'https://raw.githubusercontent.com/ionic-team/ionic-docs/main/';
+const DOCS_REPO_URL = 'https://github.com/ionic-team/ionic-docs.git';
+const DOCS_SPARSE_PATHS = ['versioned_docs/version-v8/api', 'static/usage/v8'];
+const TMP_DIR = path.join(__dirname, '.tmp');
 const CORE_JSON_URL = 'https://unpkg.com/@ionic/docs@8/core.json';
 const SITE_URL = 'https://ionicframework.com/docs/';
 const VERSION = 'v8';
@@ -136,6 +140,13 @@ async function fetchText(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
   return res.text();
+}
+
+// 本地克隆的文档根目录，由 main 设置
+let docsRoot = null;
+
+function readDoc(relPath) {
+  return fs.readFileSync(path.join(docsRoot, relPath), 'utf-8');
 }
 
 // ---------- API 表格（core.json） ----------
@@ -309,9 +320,9 @@ function parsePlaygroundCode(lines) {
 }
 
 async function renderUsage(dir) {
-  const indexUrl = `${DOCS_RAW}static/usage/v8/${dir}/index.mdx`;
-  const indexSrc = await fetchText(indexUrl);
-  const baseUrl = indexUrl.slice(0, indexUrl.lastIndexOf('/') + 1);
+  const indexPath = path.join('static/usage/v8', dir, 'index.mdx');
+  const indexSrc = readDoc(indexPath);
+  const baseDir = path.dirname(indexPath);
 
   const imports = {};
   for (const line of indexSrc.split('\n')) {
@@ -320,16 +331,16 @@ async function renderUsage(dir) {
   }
 
   const block = indexSrc.match(/code=\{\{\n([\s\S]*?)\n  \}\}/);
-  if (!block) throw new Error(`找不到 Playground code 块：${indexUrl}`);
+  if (!block) throw new Error(`找不到 Playground code 块：${indexPath}`);
 
   // 返回 { 框架名: 该框架的示例 Markdown }
   const partsByFramework = {};
   for (const { framework, files } of parsePlaygroundCode(block[1].split('\n'))) {
     const parts = (partsByFramework[framework] ??= []);
     for (const file of files) {
-      if (!imports[file.id]) throw new Error(`找不到 import：${file.id} in ${indexUrl}`);
+      if (!imports[file.id]) throw new Error(`找不到 import：${file.id} in ${indexPath}`);
       const relPath = imports[file.id];
-      const content = (await fetchText(baseUrl + relPath)).trim();
+      const content = readDoc(path.join(baseDir, relPath)).trim();
       const label = FRAMEWORK_LABELS[framework] || framework;
       const ext = path.extname(file.name || relPath).slice(1);
       // 上游 .md 文件大多已带代码围栏；没有时按扩展名补上
@@ -352,7 +363,7 @@ const HEADING = /^(#{1,6}) (.*?)(?:\s*\{\/\*.*\*\/\})?$/;
 
 // 返回 { 框架名: 该框架专用的完整 Markdown }。API 表格和文字说明在每个框架中相同。
 async function buildComponent(name) {
-  const src = await fetchText(`${DOCS_RAW}versioned_docs/version-${VERSION}/api/${name}.mdx`);
+  const src = readDoc(path.join(`versioned_docs/version-${VERSION}/api`, `${name}.mdx`));
 
   const fm = src.match(/^---\n([\s\S]*?)\n---\n/);
   if (!fm) throw new Error('缺少 frontmatter');
@@ -424,7 +435,15 @@ async function buildComponent(name) {
   );
 }
 
-(async () => {
+// 稀疏浅克隆 ionic-docs，只取 v8 的 api 与 usage 目录
+function cloneDocs(cloneDir) {
+  execFileSync('git', ['clone', '--depth', '1', '--filter=blob:none', '--sparse', DOCS_REPO_URL, cloneDir], {
+    stdio: 'pipe',
+  });
+  execFileSync('git', ['-C', cloneDir, 'sparse-checkout', 'set', ...DOCS_SPARSE_PATHS], { stdio: 'pipe' });
+}
+
+async function generateAll() {
   const targets = components
     .map((c) => c.replace(/^api\//, ''))
     .filter((name) => !onlyNames || onlyNames.has(name));
@@ -442,5 +461,18 @@ async function buildComponent(name) {
       console.error(`❌ ${name}: ${e.message}`);
       process.exitCode = 1;
     }
+  }
+}
+
+(async () => {
+  fs.mkdirSync(TMP_DIR, { recursive: true });
+  const cloneDir = fs.mkdtempSync(path.join(TMP_DIR, 'ionic-docs-'));
+  try {
+    cloneDocs(cloneDir);
+    docsRoot = cloneDir;
+    await generateAll();
+  } finally {
+    // 克隆的源文件只用来生成文档，运行结束后删除
+    fs.rmSync(cloneDir, { recursive: true, force: true });
   }
 })();
